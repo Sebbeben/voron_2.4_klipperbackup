@@ -1,5 +1,6 @@
 .env
 secrets.conf
+hpm_print_voron.zip
 *.swp
 *.tmp
 printer-[0-9]*_[0-9]*.cfg
