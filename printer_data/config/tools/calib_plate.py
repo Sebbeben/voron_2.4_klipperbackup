@@ -8,12 +8,12 @@ title with the material), placed on a free spot by calib_common.find_spot. The s
 joined into one gcode file in the gcodes folder; each section homes, levels, meshes its own area
 and purges in front of itself (see calib_common.start_gcode). Start the file like any other print.
 
-Usage:  calib_plate.py MATERIAL [--name LABEL] [--reset] [--no-temp] [--no-bridge] [--no-holes] [--only flow,pa,...]
+Usage:  calib_plate.py MATERIAL [--name LABEL] [--reset] [--no-temp] [--no-bridge] [--no-holes] [--threads] [--only flow,pa,...]
         calib_plate.py --list
   MATERIAL  one of MATERIALS below (ABS, PLA, PETG, TPU, NYLON, POM)
   --reset   the plate has been cleared: forget the old layout first
   --name    text on the labels instead of the material key (max ~6 characters)
-Klipper: CALIB_PLATE MATERIAL=PETG [RESET=1] [TEMP=0] [BRIDGE=0] [HOLES=0] (tools/calib_plate.cfg).
+Klipper: CALIB_PLATE MATERIAL=PETG [RESET=1] [TEMP=0] [BRIDGE=0] [HOLES=0] [THREADS=1] [ONLY=threads] (tools/calib_plate.cfg).
 
 The values are generic start points for the material class. Check them against the spool
 (printed temperature range) and adjust with --temp / --bed before printing an unknown brand.
@@ -62,7 +62,8 @@ p.add_argument("--reset", action="store_true", help="plate cleared: forget the o
 p.add_argument("--no-temp", action="store_true", help="leave out the temperature tower")
 p.add_argument("--no-bridge", action="store_true", help="leave out the bridge test")
 p.add_argument("--no-holes", action="store_true", help="leave out the hole/tolerance test")
-p.add_argument("--only", default="", help="comma list of flow,pa,ret,bridge,holes,maxflow,temp")
+p.add_argument("--threads", action="store_true", help="add the thread fit test (M8/M20 nuts, ~87 x 65 mm: needs a fairly empty plate)")
+p.add_argument("--only", default="", help="comma list of flow,pa,ret,bridge,holes,maxflow,threads,temp")
 p.add_argument("--temp", type=int, help="override the print temperature")
 p.add_argument("--bed", type=int, help="override the bed temperature")
 p.add_argument("--outdir", default=GCODES)
@@ -90,6 +91,8 @@ if a.no_bridge:
     only.discard("bridge")
 if a.no_holes:
     only.discard("holes")
+if a.threads:
+    only.add("threads")
 
 if a.reset:
     cc.reset_layout()
@@ -115,6 +118,8 @@ jobs = [   # (key, script, args, speed %)
                                     "--flow", str(m["flow"]), "--fan", str(m["fan"])], 100),
     ("holes", "gen_holes.py", ["--temp", T, "--first-temp", str(m["first_temp"]), "--flow", str(m["flow"]),
                                "--fan", str(m["fan"])], m["speed"]),
+    ("threads", "gen_threads.py", ["--temp", T, "--first-temp", str(m["first_temp"]), "--flow", str(m["flow"]),
+                                   "--fan", str(m["fan"])], m["speed"]),
     ("temp", "gen_temp_tower.py", ["--hot", str(m["tower"][0]), "--cold", str(m["tower"][1]),
                                    "--step", str(m["tower"][2]), "--flow", str(m["flow"]), "--fan", str(m["fan"])],
      m["speed"]),
