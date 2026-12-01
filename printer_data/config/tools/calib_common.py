@@ -114,15 +114,15 @@ M83
 G28
 M190 S{bed}
 M109 S150
-KOMB                            ; brush the nozzle before Tap probes (plastic on the tip = wrong Z)
+KOMB Z_HOP_HEIGHT=6              ; brush before Tap probes (plastic on the tip = wrong Z); travel at Z 9.5, above the tests
 BED_MESH_CLEAR
 QUAD_GANTRY_LEVEL
 G28 Z
 G1 Z10 F600                     ; bed_mesh travels at horizontal_move_z 2 -
 G1 X{ox:.1f} Y{oy:.1f} F12000   ; start it over this test's own (empty) area
-BED_MESH_CALIBRATE              ; adaptive via KAMP (objects above)
+_CALIB_MESH                     ; adaptive over the objects above, travels at Z 8 (tools/calib_plate.cfg)
 M109 S{temp}
-KOMB                            ; wipe the ooze from heating up
+KOMB Z_HOP_HEIGHT=6              ; wipe the ooze from heating up (travel at Z 9.5)
 G1 Z10 F600                     ; clear earlier test prints (max 6 mm) during the travel
 G1 X{purge_x0:.1f} Y{purge_y:.1f} F12000
 G1 Z0.5 F600
