@@ -77,7 +77,7 @@ row_y, y = [], y_title + cc.STRIP
 for r in rows:
     row_y.append(y)
     y += max(box(d)[1] for d in r) + 1.5
-foot_w = max(a.width, cc.text_width(title, 3.5) + 1.6) + 2.0
+foot_w = max(a.width, cc.text_width(title, 3.0) + 1.6) + 2.0
 foot_h = y
 height = H1 + (LAYERS - 1) * H
 
@@ -97,7 +97,7 @@ for r, ry in zip(rows, row_y):
             labels.append((fmt(d), cx, fy + ry, TH, "center"))
         rings.append((d, cx, cy))
         x += bw + GAP
-labels.append((title, fx + 0.8, fy + y_title + 1.0, 3.5, "left"))
+labels.append((title, fx + 0.8, fy + y_title + 1.0, 3.0, "left"))
 web = [(fx, fy + y_title, fx + foot_w, fy + foot_h)]
 obst = [("circle", cx, cy, d / 2 + WALL) for d, cx, cy in rings]
 
