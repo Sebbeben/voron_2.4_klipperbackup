@@ -155,7 +155,13 @@ with open(final, "w") as f:
         f.write("EXCLUDE_OBJECT_DEFINE RESET=1        ; adaptive mesh only over this section's objects\n")
         f.write(f'RESPOND MSG="Calibration {key}: {k}"\n')
         f.write(f"M220 S{speed}\n")
-        f.write(open(path).read())
+        body = open(path).read()
+        if sections.index((k, path, speed)) > 0:
+            # home + QGL + Z home only once per plate: the bed stays hot and the gantry level between
+            # sections (QGL corrections ~0.01 mm); each section still meshes its own area
+            body = "\n".join(";" + ln if ln.rstrip().endswith("[setup]") or "; [setup]" in ln else ln
+                              for ln in body.split("\n"))
+        f.write(body)
     f.write("\n; ======== end of plate ========\nM220 S100\nTURN_OFF_HEATERS\nM107\nM84\n"
             "SET_IDLE_TIMEOUT TIMEOUT=1800\n"
             f'RESPOND MSG="Calibration plate {key} done - heaters off"\n')

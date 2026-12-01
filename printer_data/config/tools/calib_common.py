@@ -102,7 +102,8 @@ def record(rect, name, height):
 
 
 def start_gcode(bed, temp, purge_x0, purge_y, purge_len=60.0, obj_xy=None):
-    """Home, QGL, Z home, adaptive mesh (KAMP, objects must be defined before), purge.
+    """Home, QGL, Z home, adaptive mesh (_CALIB_MESH, objects must be defined before), purge.
+    Lines tagged [setup] are commented out by calib_plate.py in every section but the first.
     Does not use PRINT_START (its fixed prime line would print on top of earlier ones)."""
     ox, oy = obj_xy if obj_xy else (purge_x0, purge_y + 10)
     purge_e = purge_len * 0.5 / FIL_AREA        # 0.5 mm2 cross-section (limit 0.64)
@@ -111,13 +112,13 @@ M104 S150                       ; warm, non-oozing nozzle for Tap
 SET_IDLE_TIMEOUT TIMEOUT=1800
 G90
 M83
-G28
+G28                             ; [setup] (calib_plate.py keeps it only in the first section)
 M190 S{bed}
 M109 S150
 KOMB Z_HOP_HEIGHT=6              ; brush before Tap probes (plastic on the tip = wrong Z); travel at Z 9.5, above the tests
 BED_MESH_CLEAR
-QUAD_GANTRY_LEVEL
-G28 Z
+QUAD_GANTRY_LEVEL               ; [setup]
+G28 Z                           ; [setup]
 G1 Z10 F600                     ; bed_mesh travels at horizontal_move_z 2 -
 G1 X{ox:.1f} Y{oy:.1f} F12000   ; start it over this test's own (empty) area
 _CALIB_MESH                     ; adaptive over the objects above, travels at Z 8 (tools/calib_plate.cfg)
