@@ -70,8 +70,8 @@ od_s = max(small) + 2 * WALL
 od_b = max(big) + 2 * WALL
 foot_w = max(len_s, len_b) + 2.0
 # front to back: title strip, small labels, small rings, big labels, big rings
-y_title = 0.0
-y_lab_s = cc.STRIP
+y_title = 6.0                        # front 6 mm: purge line (as gen_bridge)
+y_lab_s = y_title + cc.STRIP
 y_ring_s = y_lab_s + TS + 1.5
 y_lab_b = y_ring_s + od_s + 1.5
 y_ring_b = y_lab_b + TB + 1.5
@@ -87,14 +87,14 @@ for d, x in zip(big, xs_b):
 big_rings = [r for r in rings if r[3] == "b"]
 L_nom = (big_rings[-1][1] + big_rings[-1][0] / 2 + WALL) - (big_rings[0][1] - big_rings[0][0] / 2 - WALL)
 
-web = [(fx, fy, fx + foot_w, fy + foot_h)]
+web = [(fx, fy + y_title, fx + foot_w, fy + foot_h)]
 obst = [("circle", cx, cy, d / 2 + WALL) for d, cx, cy, _ in rings]
 labels = []
 for d, cx, cy, row in rings:
     th = TS if row == "s" else TB
     ly = fy + (y_lab_s if row == "s" else y_lab_b)
     labels.append((fmt(d), cx, ly, th, "center"))
-labels.append((f"HOLES {a.name} L{L_nom:.1f}".replace("  ", " "), fx + 0.8, fy + 1.0, 3.5, "left"))
+labels.append((f"HOLES {a.name} L{L_nom:.1f}".replace("  ", " "), fx + 0.8, fy + y_title + 1.0, 3.5, "left"))
 
 emm = cc.e_per_mm(W, H, a.flow)
 emm1 = cc.e_per_mm(W, H1, a.flow)
@@ -108,7 +108,7 @@ w(f"; rear row overall length (outer edges, along X) nominal L = {L_nom:.2f} mm"
 w(f"EXCLUDE_OBJECT_DEFINE NAME=holes CENTER={fx + foot_w / 2:.2f},{fy + foot_h / 2:.2f} "
   f"POLYGON=[[{fx:.2f},{fy:.2f}],[{fx + foot_w:.2f},{fy:.2f}],[{fx + foot_w:.2f},{fy + foot_h:.2f}],"
   f"[{fx:.2f},{fy + foot_h:.2f}]]")
-w(cc.start_gcode(a.first_bed, a.first_temp, fx + 2, fy - 4.0 if fy > 20 else fy + foot_h + 4.0,
+w(cc.start_gcode(a.first_bed, a.first_temp, fx + 2, fy + 1.0,
                  min(foot_w - 10, 100.0), obj_xy=(fx + foot_w / 2, fy + foot_h / 2)))
 w("EXCLUDE_OBJECT_START NAME=holes")
 
