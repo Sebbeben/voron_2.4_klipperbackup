@@ -187,7 +187,8 @@ for L in range(LAYERS):
             circle(cx, cy, r, e, f, seam + math.pi, 0.0)
         circle(cx, cy, radii[-1], e, f, seam, -S)
         circle(cx, cy, radii[0], e, f, seam, +S)
-    if state["ret"]:                # hand over un-retracted (web/label helpers retract on their own)
+    if state["ret"] and (L + 1 <= cc.LABEL_LAYERS or L == LAYERS - 1):
+        # hand over un-retracted: the label helper and the end gcode retract on their own
         w(f"G1 E{RET} F{RET_F}")
         state["ret"] = False
 
