@@ -78,4 +78,4 @@ values instead of Orca's generic ones. Orca user presets cannot inherit other us
 
 Import: File -> Import -> Import Configs, the three files in `hpm/`. With the temporary V6 nozzle lower the
 filament's max volumetric speed to ~10. First print = fit test: check the latch gaps, the cover lip (0.2 mm per
-side) and the rail slots. Tight holes: `xy_hole_compensation` (holes only, currently 0) - `xy_contour_compensation -0.05` shrinks outer contours only. Values from the HOLES test (CALIB_PLATE, tools/gen_holes.py).
+side) and the rail slots. Tight holes: `xy_hole_compensation` (holes only, currently 0) - `xy_contour_compensation -0.05` shrinks outer contours only. Values from the HOLES test (CALIB_PLATE, tools/gen_holes.py). Seams (2026-12-01): `seam_gap 15%`, `wipe_on_loops`, `staggered_inner_seams` in the Strong and HPM process profiles - the seam blob of a hole wall otherwise sticks into the hole and makes pins bind; the calibration generators do the same. For holes where it matters, paint the seam to a side where it does no harm.
