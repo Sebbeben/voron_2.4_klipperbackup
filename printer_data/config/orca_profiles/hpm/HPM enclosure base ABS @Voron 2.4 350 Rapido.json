@@ -8,7 +8,7 @@
     "compatible_printers": [
         "Voron 2.4 350 Rapido 0.4"
     ],
-    "notes": "HPM DIN-rail bases, back down. Based on '0.20mm Strong @Voron 2.4 350 Rapido' (speeds, accelerations, seam, xy_contour_compensation -0.05). HPM rules: first layer 0.2, Arachne 3 walls, 5/4 shells, 40 % gyroid, NO brim (it fills the latch tab channel), no supports. Check the latch gaps in the preview.",
+    "notes": "HPM DIN-rail bases, back down. Based on '0.20mm Strong @Voron 2.4 350 Rapido' (speeds, accelerations, seam, xy_contour_compensation/xy_hole_compensation). HPM rules: first layer 0.2, Arachne 3 walls, 5/4 shells, 40 % gyroid, NO brim (it fills the latch tab channel), no supports. Check the latch gaps in the preview.",
     "layer_height": "0.2",
     "initial_layer_print_height": "0.2",
     "wall_loops": "3",
@@ -48,7 +48,8 @@
     "initial_layer_jerk": "0",
     "travel_jerk": "0",
     "brim_type": "no_brim",
-    "xy_contour_compensation": "-0.05",
+    "xy_contour_compensation": "0.07",
+    "xy_hole_compensation": "0.1",
     "elefant_foot_compensation": "0.15",
     "enable_arc_fitting": "0",
     "exclude_object": "1",
