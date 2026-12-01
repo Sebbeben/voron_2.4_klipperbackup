@@ -78,4 +78,4 @@ values instead of Orca's generic ones. Orca user presets cannot inherit other us
 
 Import: File -> Import -> Import Configs, the three files in `hpm/`. With the temporary V6 nozzle lower the
 filament's max volumetric speed to ~10. First print = fit test: check the latch gaps, the cover lip (0.2 mm per
-side) and the rail slots; if holes come out tight, `xy_contour_compensation -0.05` (ours) is the first knob.
+side) and the rail slots. Tight holes: `xy_hole_compensation` (holes only, currently 0) - `xy_contour_compensation -0.05` shrinks outer contours only. Values from the HOLES test (CALIB_PLATE, tools/gen_holes.py).
