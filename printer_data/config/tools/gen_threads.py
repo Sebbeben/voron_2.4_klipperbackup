@@ -118,26 +118,56 @@ w(cc.start_gcode(a.first_bed, a.first_temp, fx + 2, fy + 1.0, min(foot_w - 10, 1
                  obj_xy=(fx + foot_w / 2, fy + foot_h / 2)))
 w("EXCLUDE_OBJECT_START NAME=threads")
 
-state = {"z": 0.0}
+state = {"z": 0.0, "ret": False}
+SEAM_GAP = 0.06                      # Orca seam_gap 15 % (of the 0.4 nozzle): stop short of the loop start
+WIPE = 1.0                           # Orca wipe_distance: retract while moving on, ending inside the wall
 
 
 def travel(x, y):
     z = state["z"]
-    w(f"G1 E-{RET} F{RET_F}")
+    if not state["ret"]:
+        w(f"G1 E-{RET} F{RET_F}")
     w(f"G1 Z{z + 0.4:.3f} F1800")
     w(f"G1 X{x:.3f} Y{y:.3f} F{TRAVEL_F}")
     w(f"G1 Z{z:.3f} F1800")
     w(f"G1 E{RET} F{RET_F}")
+    state["ret"] = False
 
 
-def loop(pts, es, f, first):
-    """pts: closed polyline, es: extrusion per mm at every point (averaged per segment)."""
-    if first:
-        travel(*pts[0])
-    else:
-        w(f"G1 X{pts[0][0]:.3f} Y{pts[0][1]:.3f} F3000")
-    for (xa, ya), (xb, yb), ea, eb in zip(pts, pts[1:], es, es[1:]):
+def loop(pts, es, f, centre, into_wall):
+    """pts: closed polyline, es: extrusion per mm at every point (averaged per segment). Stops SEAM_GAP
+    short of the start, then wipes on along the loop while retracting and steps into_wall mm away from
+    the centre (Orca wipe_on_loops), so the seam blob ends up inside the wall."""
+    travel(*pts[0])
+    segs = list(zip(pts, pts[1:], es, es[1:]))
+    left = SEAM_GAP
+    while left > 0 and segs:                         # trim the seam gap off the end
+        (xa, ya), (xb, yb), ea, eb = segs[-1]
+        l = math.hypot(xb - xa, yb - ya)
+        if l <= left:
+            segs.pop(); left -= l
+        else:
+            t = 1 - left / l
+            segs[-1] = ((xa, ya), (xa + (xb - xa) * t, ya + (yb - ya) * t), ea, eb); left = 0
+    for (xa, ya), (xb, yb), ea, eb in segs:
         w(f"G1 X{xb:.3f} Y{yb:.3f} E{math.hypot(xb - xa, yb - ya) * (ea + eb) / 2:.5f} F{f * 60:.0f}")
+    cur = segs[-1][1]
+    wp, along = [], WIPE - abs(into_wall)
+    for q in pts[:]:                                 # on over the seam and the start of the loop
+        l = math.hypot(q[0] - (wp[-1] if wp else cur)[0], q[1] - (wp[-1] if wp else cur)[1])
+        if l > along:
+            o = wp[-1] if wp else cur
+            wp.append((o[0] + (q[0] - o[0]) * along / l, o[1] + (q[1] - o[1]) * along / l)); break
+        wp.append(q); along -= l
+    if into_wall:
+        x, y = wp[-1]
+        d = math.hypot(x - centre[0], y - centre[1])
+        wp.append((x + (x - centre[0]) / d * into_wall, y + (y - centre[1]) / d * into_wall))
+    lens = [math.hypot(q[0] - o[0], q[1] - o[1]) for o, q in zip([cur] + wp, wp)]
+    tot = sum(lens) or 1.0
+    for (x, y), l in zip(wp, lens):
+        w(f"G1 X{x:.3f} Y{y:.3f} E-{RET * l / tot:.5f} F6000")
+    state["ret"] = True
 
 
 for L in range(LAYERS):
@@ -168,12 +198,19 @@ for L in range(LAYERS):
         re = [edge_r(D, P, c, t, zs, height) for t in th]
         # wall k blends from the thread edge (k = 0) to a plain circle (k = n-1); the extra spacing
         # in the crest areas is filled by extruding proportionally more
-        order = list(range(n - 1, -1, -1))       # inner walls first, the thread edge last
-        for j, k in enumerate(order):
+        # inner walls first, the thread edge last; middle wall seams staggered to the front
+        for k in range(n - 1, -1, -1):
             rk = [r + W / 2 + k * S + (rroot - r) * k / (n - 1) for r in re]
             ek = [e * ((S + (rroot - r) / (n - 1)) / S if k else 1.0) for r in re]
             pts = [(cx + r * math.cos(t), cy + r * math.sin(t)) for r, t in zip(rk, th)]
-            loop(pts, ek, f, first=(j == 0))
+            if 0 < k < n - 1:
+                h = npts // 2
+                pts, ek = pts[h:-1] + pts[:h + 1], ek[h:-1] + ek[:h + 1]
+            loop(pts, ek, f, (cx, cy), -S if k == n - 1 else (S if k == 0 else 0.0))
+    if state["ret"] and (L + 1 <= cc.LABEL_LAYERS or L == LAYERS - 1):
+        # hand over un-retracted: the label helper and the end gcode retract on their own
+        w(f"G1 E{RET} F{RET_F}")
+        state["ret"] = False
 
 w("EXCLUDE_OBJECT_END NAME=threads")
 w(cc.end_gcode(a.bed))
