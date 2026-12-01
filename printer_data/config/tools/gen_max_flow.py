@@ -107,7 +107,7 @@ for k in range(cc.LABEL_LAYERS):
     w(cc.label_gcode(labels, H1 + (k + 1) * cc.LABEL_H))
 x, y = pt(R, 0)
 w("G1 E-0.5 F2100")
-w(f"G1 Z{H1 + cc.LABEL_LAYERS * cc.LABEL_H + 0.6:.3f} F1800")
+w(f"G1 Z{H1 + cc.WEB2_H + cc.LABEL_LAYERS * cc.LABEL_H + 0.6:.3f} F1800")
 w(f"G1 X{x:.3f} Y{y:.3f} F18000")
 w(f"G1 Z{H1} F600")
 w("G1 E0.5 F2100")

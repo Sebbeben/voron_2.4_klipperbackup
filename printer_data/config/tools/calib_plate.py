@@ -30,7 +30,7 @@ GCODES = os.path.expanduser("~/printer_data/gcodes")
 # and always runs at 100 %); note = shown at the start of the print.
 MATERIALS = {
     "ABS": dict(temp=250, first_temp=255, bed=105, first_bed=110, fan=20, bridge_fan=60, flow=0.99, speed=100,
-                flow_tiles=(0.92, 1.06), pa=(0.02, 0.08, 0.005), ret=(0.2, 1.2, 0.2),
+                flow_tiles=(0.92, 1.06), pa=(0.02, 0.07, 0.0025), ret=(0.2, 1.2, 0.2),
                 maxflow=(14, 28, 2), tower=(265, 235, 5),
                 note="Closed chamber."),
     "PLA": dict(temp=215, first_temp=220, bed=60, first_bed=65, fan=100, bridge_fan=100, flow=0.98, speed=100,

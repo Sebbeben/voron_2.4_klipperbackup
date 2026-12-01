@@ -50,7 +50,7 @@ grid_w = a.cols * T + (a.cols - 1) * GAP
 grid_h = rows * T + (rows - 1) * ST
 PURGE_DY = 6.0                        # purge line runs in front of the zone
 foot_w, foot_h = grid_w, PURGE_DY + ST + grid_h + ST     # + title strip behind the last row
-fx, fy = cc.find_spot(foot_w, foot_h, H * a.layers + cc.LABEL_LAYERS * cc.LABEL_H)
+fx, fy = cc.find_spot(foot_w, foot_h, max(H * a.layers, H + cc.WEB2_H + cc.LABEL_LAYERS * cc.LABEL_H))   # labels sit on the web, not on the tiles
 gx, gy = fx, fy + PURGE_DY + ST        # grid origin (front-left of first tile)
 
 tiles = []

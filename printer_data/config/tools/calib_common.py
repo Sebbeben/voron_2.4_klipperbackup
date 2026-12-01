@@ -234,16 +234,27 @@ def _travel(w, x, y, z, hop=0.6, ret=0.5, cur=None):
     w(f"G1 E{ret} F2400")
 
 
-def web_gcode(rects, obstacles, z, h, speed=30.0, overlap=0.3):
-    """One solid layer over `rects` (x0,y0,x1,y1), lines along X, cut around `obstacles`
-    (('rect', x0,y0,x1,y1) or ('circle', cx,cy,r)) so it only overlaps them by `overlap`.
-    Starts and ends un-retracted at height z (the test's first layer)."""
-    out = ["; ---- zone web (joins the test elements, carries the labels)"]
+WEB_LAYERS = 2         # 2 = a second web layer (stiffer, easier to peel the tests off in one piece)
+WEB2_H = 0.2           # second web layer height; labels are raised by this much on top of it
+WEB2_INSET = 0.6       # second layer keeps this gap to the test elements and the outline, so the nozzle
+                       # printing their first layer later does not drag over a 0.2 mm step
+
+
+def _web_layer(out, rects, obstacles, z, h, speed, overlap, along_y):
+    """One solid layer over rects, lines along X (or Y), cut around obstacles."""
     w = out.append
+    if along_y:                                     # work in swapped coordinates, write swapped back
+        sw = lambda r: (r[1], r[0], r[3], r[2])
+        rects = [sw(r) for r in rects]
+        obstacles = [("rect",) + sw(ob[1:]) if ob[0] == "rect" else ("circle", ob[2], ob[1], ob[3])
+                     for ob in obstacles]
+    P = (lambda u, v: (v, u)) if along_y else (lambda u, v: (u, v))
     emm = e_per_mm(WEB_W, h, 1.0)
     sp = spacing(WEB_W, h)
     cur = None
     for (x0, y0, x1, y1) in rects:
+        if x1 - x0 < 2 * WEB_W or y1 - y0 < WEB_W:
+            continue
         n = max(1, int((y1 - y0 - WEB_W) / sp) + 1)
         for j in range(n):
             yy = y0 + WEB_W / 2 + j * (y1 - y0 - WEB_W) / max(1, n - 1) if n > 1 else (y0 + y1) / 2
@@ -276,20 +287,46 @@ def web_gcode(rects, obstacles, z, h, speed=30.0, overlap=0.3):
             if j % 2:
                 segs = [(s1, s0) for s0, s1 in reversed(segs)]
             for s0, s1 in segs:
+                xa, ya = P(s0, yy)
+                xb, yb = P(s1, yy)
                 if cur is None:
                     w(f"G1 Z{z + 0.6:.3f} F1800")
-                    w(f"G1 X{s0:.3f} Y{yy:.3f} F18000")
+                    w(f"G1 X{xa:.3f} Y{ya:.3f} F18000")
                     w(f"G1 Z{z:.3f} F1800")
                 else:
-                    _travel(w, s0, yy, z, cur=cur)
-                w(f"G1 X{s1:.3f} Y{yy:.3f} E{abs(s1 - s0) * emm:.5f} F{speed * 60:.0f}")
-                cur = (s1, yy)
+                    _travel(w, xa, ya, z, cur=cur)
+                w(f"G1 X{xb:.3f} Y{yb:.3f} E{abs(s1 - s0) * emm:.5f} F{speed * 60:.0f}")
+                cur = (xb, yb)
+
+
+def web_gcode(rects, obstacles, z, h, speed=30.0, overlap=0.3, layers=None, rects2=None, inset2=WEB2_INSET):
+    """Solid web over `rects` (x0,y0,x1,y1), cut around `obstacles` (('rect', x0,y0,x1,y1) or
+    ('circle', cx,cy,r)). Layer 1 at height z (the test's first layer, lines along X, overlapping the
+    obstacles by `overlap`); with WEB_LAYERS 2 a second layer at z + WEB2_H (lines along Y), `inset2`
+    away from the obstacles and the outline (or over `rects2` as given). layers=(1,) or (2,) prints
+    only that layer (a generator can print layer 2 later, e.g. over the ends of its lines).
+    Starts and ends un-retracted."""
+    layers = layers or ((1, 2) if WEB_LAYERS >= 2 else (1,))
+    out = ["; ---- zone web (joins the test elements, carries the labels)"]
+    if 1 in layers:
+        _web_layer(out, rects, obstacles, z, h, speed, overlap, False)
+    if 2 in layers:
+        z2 = z + WEB2_H if 1 in layers else z
+        r2 = rects2 if rects2 is not None else [(x0 + inset2, y0 + inset2, x1 - inset2, y1 - inset2)
+                                                for x0, y0, x1, y1 in rects]
+        out.append(f"; ---- web layer 2 z={z2:.2f}")
+        if 1 in layers:
+            out.append("G1 Z{:.3f} F1800".format(z2))
+        _web_layer(out, r2, obstacles, z2, WEB2_H, speed, -inset2, True)
+        out.append(f"G1 Z{z2 + 0.4:.3f} F1800")       # clear the fresh layer before the next travel
     return "\n".join(out)
 
 
 def label_gcode(labels, z, speed=20.0):
     """One layer of label strokes at height z. labels: list of (text, x, y, h, align).
     Starts and ends un-retracted at height z (the generator's next travel retracts)."""
+    if WEB_LAYERS >= 2:
+        z += WEB2_H                                 # on top of the second web layer
     out = [f"; ---- labels z={z:.2f}"]
     w = out.append
     emm = e_per_mm(LABEL_W, LABEL_H, 1.0)
