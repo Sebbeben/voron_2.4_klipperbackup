@@ -116,30 +116,46 @@ w(cc.start_gcode(a.first_bed, a.first_temp, fx + 2, fy + 1.0,
                  min(foot_w - 10, 100.0), obj_xy=(fx + foot_w / 2, fy + foot_h / 2)))
 w("EXCLUDE_OBJECT_START NAME=holes")
 
-state = {"z": 0.0}
+state = {"z": 0.0, "ret": False}
+SEAM_GAP = 0.06                      # Orca seam_gap 15 % (of the 0.4 nozzle): stop short of the loop start
+WIPE = 1.0                           # Orca wipe_distance: retract while moving on, ending inside the wall
 
 
 def travel(x, y):
     z = state["z"]
-    w(f"G1 E-{RET} F{RET_F}")
+    if not state["ret"]:
+        w(f"G1 E-{RET} F{RET_F}")
     w(f"G1 Z{z + 0.4:.3f} F1800")
     w(f"G1 X{x:.3f} Y{y:.3f} F{TRAVEL_F}")
     w(f"G1 Z{z:.3f} F1800")
     w(f"G1 E{RET} F{RET_F}")
+    state["ret"] = False
 
 
-def circle(cx, cy, r, e, f, start_ang, first):
-    """Closed loop of radius r (line centre). Polygon fine enough that the chord sag is < 5 um."""
+def circle(cx, cy, r, e, f, start_ang, into_wall):
+    """Closed loop of radius r (line centre), chord sag < 5 um. Ends SEAM_GAP short of its start, then
+    wipes on along the loop while retracting and steps into_wall mm radially (Orca wipe_on_loops), so
+    the seam blob and the ooze end up inside the wall instead of on the hole edge or the outside."""
     n = max(24, math.ceil(math.pi / math.acos(max(-1.0, 1 - 0.005 / r))))
-    pts = [(cx + r * math.cos(start_ang + 2 * math.pi * i / n), cy + r * math.sin(start_ang + 2 * math.pi * i / n))
-           for i in range(n + 1)]
-    if first:
-        travel(*pts[0])
-    else:
-        w(f"G1 X{pts[0][0]:.3f} Y{pts[0][1]:.3f} F3000")
-    seg = 2 * r * math.sin(math.pi / n)
+    arc = 2 * math.pi - SEAM_GAP / r
+    angs = [start_ang + arc * i / n for i in range(n + 1)]
+    pts = [(cx + r * math.cos(t), cy + r * math.sin(t)) for t in angs]
+    travel(*pts[0])
+    seg = 2 * r * math.sin(arc / n / 2)
     for x, y in pts[1:]:
         w(f"G1 X{x:.3f} Y{y:.3f} E{seg * e:.5f} F{f * 60:.0f}")
+    along = WIPE - abs(into_wall)
+    a_end = angs[-1] + SEAM_GAP / r + along / r      # past the seam, over the start of the loop
+    k = max(2, math.ceil(along / 0.3))
+    wp = [(cx + r * math.cos(angs[-1] + (a_end - angs[-1]) * i / k),
+           cy + r * math.sin(angs[-1] + (a_end - angs[-1]) * i / k)) for i in range(1, k + 1)]
+    if into_wall:
+        wp.append((cx + (r + into_wall) * math.cos(a_end), cy + (r + into_wall) * math.sin(a_end)))
+    lens = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip([pts[-1]] + wp, wp)]
+    tot = sum(lens)
+    for (x, y), l in zip(wp, lens):
+        w(f"G1 X{x:.3f} Y{y:.3f} E-{RET * l / tot:.5f} F6000")
+    state["ret"] = True
 
 
 for L in range(LAYERS):
@@ -165,10 +181,15 @@ for L in range(LAYERS):
     for d, cx, cy in rings:
         R = d / 2
         radii = [R + W / 2 + k * S for k in range(LOOPS)]
-        # Orca order inner/outer: middle wall(s) first, then the outside, the hole edge last
-        order = radii[1:-1] + [radii[-1], radii[0]]
-        for i, r in enumerate(order):
-            circle(cx, cy, r, e, f, seam, first=(i == 0))
+        # Orca order inner/outer: middle wall(s) first (seam at the front, staggered away from the
+        # others), then the outside (wipe inwards), the hole edge last (wipe outwards into the wall)
+        for r in radii[1:-1]:
+            circle(cx, cy, r, e, f, seam + math.pi, 0.0)
+        circle(cx, cy, radii[-1], e, f, seam, -S)
+        circle(cx, cy, radii[0], e, f, seam, +S)
+    if state["ret"]:                # hand over un-retracted (web/label helpers retract on their own)
+        w(f"G1 E{RET} F{RET_F}")
+        state["ret"] = False
 
 w("EXCLUDE_OBJECT_END NAME=holes")
 w(cc.end_gcode(a.bed))
