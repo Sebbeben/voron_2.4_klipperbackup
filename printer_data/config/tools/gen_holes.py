@@ -1,22 +1,23 @@
 #!/usr/bin/env python3
 """Hole / tolerance test: round rings (3 walls, 4 mm tall) with nominal hole diameters from
-1.0 to 20 mm, standing on a one-layer web with the hole size raised in front of each ring.
+1.0 to 20 mm, standing on a one-layer web with the hole size raised next to each ring. Packed into
+rows of at most --width mm (default 33: fits the free strip on the right of a full calibration plate).
 
 Printed without any compensation (the hole edge sits exactly on the nominal circle, like Orca with
 xy_hole_compensation 0 and xy_contour_compensation 0), so the measured errors give the Orca values:
   - hole:    largest drill shank / pin gauge that slides into the TOP of the ring (the first layer
              is squashed and too small - ignore it).
-             xy_hole_compensation    = (nominal - measured) / 2       (positive = holes grow)
-  - contour: outside diameter of the 10 and 20 mm rings with calipers (nominal OD on the label
-             sheet below / in the gcode header).
+             xy_hole_compensation    = (nominal - measured) / 2        (positive = holes grow)
+  - contour: outside diameter of the 8 mm ring with calipers (nominal ODs in the gcode header and
+             in the script output).
              xy_contour_compensation = (nominal OD - measured OD) / 2  (negative = parts shrink)
-  - shrink:  overall length of the big-ring row (outer edges, nominal L in the title).
-             filament_shrink % = 100 * (measured L - (measured OD20 - nominal OD20)) / nominal L
+  - shrink:  outside diameter of the 20 mm ring (nominal OD 22.53), corrected by the contour error:
+             filament_shrink % = 100 * (measured OD20 - 2 * contour error) / nominal OD20
 Small holes usually miss by more than big ones; choose the compensation for the sizes that
 matter (pins, pogo pins, M3) and add clearance in CAD for the rest.
 
 Usage: gen_holes.py OUT.gcode [--temp 250] [--bed 105] [--flow 0.99] [--fan 20] [--name ABS]
-       [--small 1,1.5,2,2.5,3,3.5,4] [--big 5,6,8,10,20]
+       [--holes 1,1.5,2,2.5,3,3.5,4,5,6,8,20] [--width 33]
 """
 import argparse, math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -31,8 +32,8 @@ p.add_argument("--first-bed", type=int, default=110)
 p.add_argument("--flow", type=float, default=0.99, help="filament flow ratio (Orca filament_flow_ratio)")
 p.add_argument("--fan", type=int, default=20)
 p.add_argument("--name", default="", help="material name for the label")
-p.add_argument("--small", default="1,1.5,2,2.5,3,3.5,4", help="hole diameters, front row")
-p.add_argument("--big", default="5,6,8,10,20", help="hole diameters, rear row")
+p.add_argument("--holes", default="1,1.5,2,2.5,3,3.5,4,5,6,8,20", help="hole diameters (mm)")
+p.add_argument("--width", type=float, default=33.0, help="max row width (mm)")
 a = p.parse_args()
 
 W, H1, H = 0.45, 0.2, 0.2
@@ -43,58 +44,62 @@ WALL = W + (LOOPS - 1) * S           # radial wall thickness
 GAP = 3.0                            # min gap between rings
 SPEED, SPEED1 = 40.0, 25.0           # mm/s; first layer slower
 RET, RET_F, TRAVEL_F = 0.5, 40 * 60, 300 * 60
-TS, TB = 2.5, 3.5                    # label heights small / big row
+GAP = 2.0                            # gap between rings in a row
+TH = 2.5                             # label height
+SIDE_OD = 12.0                       # rings this big get the label on their left, smaller ones below
 
-small = [float(v) for v in a.small.split(",") if v.strip()]
-big = [float(v) for v in a.big.split(",") if v.strip()]
+holes = sorted(float(v) for v in a.holes.split(",") if v.strip())
 
 
 def fmt(d):
     return f"{d:g}"
 
 
-def row_layout(ds, th):
-    """x offsets (ring centres relative to the row start) and row length."""
-    xs, x = [], 0.0
-    for d in ds:
-        od = d + 2 * WALL
-        pitch = max(od, cc.text_width(fmt(d), th) + 1.0)
-        xs.append(x + pitch / 2)
-        x += pitch + GAP
-    return xs, x - GAP
+def box(d):
+    """(width, height) of a ring with its label."""
+    od = d + 2 * WALL
+    lw = cc.text_width(fmt(d), TH)
+    return (od + lw + 1.5, od) if od >= SIDE_OD else (max(od, lw + 1.0), od + TH + 1.5)
 
 
-xs_s, len_s = row_layout(small, TS)
-xs_b, len_b = row_layout(big, TB)
-od_s = max(small) + 2 * WALL
-od_b = max(big) + 2 * WALL
-foot_w = max(len_s, len_b) + 2.0
-# front to back: title strip, small labels, small rings, big labels, big rings
+# greedy rows, front to back
+rows, cur, cw = [], [], 0.0
+for d in holes:
+    bw = box(d)[0]
+    if cur and cw + GAP + bw > a.width:
+        rows.append(cur); cur, cw = [], 0.0
+    cw += (GAP if cur else 0.0) + bw
+    cur.append(d)
+rows.append(cur)
 y_title = 6.0                        # front 6 mm: purge line (as gen_bridge)
-y_lab_s = y_title + cc.STRIP
-y_ring_s = y_lab_s + TS + 1.5
-y_lab_b = y_ring_s + od_s + 1.5
-y_ring_b = y_lab_b + TB + 1.5
-foot_h = y_ring_b + od_b + 1.0
+title = f"HOLES {a.name}".strip()
+row_y, y = [], y_title + cc.STRIP
+for r in rows:
+    row_y.append(y)
+    y += max(box(d)[1] for d in r) + 1.5
+foot_w = max(a.width, cc.text_width(title, 3.5) + 1.6) + 2.0
+foot_h = y
 height = H1 + (LAYERS - 1) * H
 
 fx, fy = cc.find_spot(foot_w, foot_h, height)
-rings = []          # (nominal d, cx, cy, row)
-for d, x in zip(small, xs_s):
-    rings.append((d, fx + 1.0 + x, fy + y_ring_s + od_s / 2, "s"))
-for d, x in zip(big, xs_b):
-    rings.append((d, fx + 1.0 + x, fy + y_ring_b + od_b / 2, "b"))
-big_rings = [r for r in rings if r[3] == "b"]
-L_nom = (big_rings[-1][1] + big_rings[-1][0] / 2 + WALL) - (big_rings[0][1] - big_rings[0][0] / 2 - WALL)
-
+rings, labels = [], []          # rings: (nominal d, cx, cy)
+for r, ry in zip(rows, row_y):
+    x = fx + 1.0
+    for d in r:
+        bw, bh = box(d)
+        od = d + 2 * WALL
+        if od >= SIDE_OD:
+            lw = cc.text_width(fmt(d), TH)
+            cx, cy = x + lw + 1.5 + od / 2, fy + ry + od / 2
+            labels.append((fmt(d), x, cy - TH / 2, TH, "left"))
+        else:
+            cx, cy = x + bw / 2, fy + ry + TH + 1.5 + od / 2
+            labels.append((fmt(d), cx, fy + ry, TH, "center"))
+        rings.append((d, cx, cy))
+        x += bw + GAP
+labels.append((title, fx + 0.8, fy + y_title + 1.0, 3.5, "left"))
 web = [(fx, fy + y_title, fx + foot_w, fy + foot_h)]
-obst = [("circle", cx, cy, d / 2 + WALL) for d, cx, cy, _ in rings]
-labels = []
-for d, cx, cy, row in rings:
-    th = TS if row == "s" else TB
-    ly = fy + (y_lab_s if row == "s" else y_lab_b)
-    labels.append((fmt(d), cx, ly, th, "center"))
-labels.append((f"HOLES {a.name} L{L_nom:.1f}".replace("  ", " "), fx + 0.8, fy + y_title + 1.0, 3.5, "left"))
+obst = [("circle", cx, cy, d / 2 + WALL) for d, cx, cy in rings]
 
 emm = cc.e_per_mm(W, H, a.flow)
 emm1 = cc.e_per_mm(W, H1, a.flow)
@@ -102,9 +107,8 @@ out = []
 w = out.append
 w("; Hole / tolerance test - generated by gen_holes.py (no XY compensation)")
 w(f"; walls {LOOPS} x {W} mm (wall {WALL:.2f} mm), {LAYERS} layers, {height:.1f} mm tall, flow {a.flow}")
-for d, cx, cy, row in rings:
+for d, cx, cy in rings:
     w(f";   hole {fmt(d):>4} mm  -> nominal OD {d + 2 * WALL:.2f} mm   centre X{cx:.2f} Y{cy:.2f}")
-w(f"; rear row overall length (outer edges, along X) nominal L = {L_nom:.2f} mm")
 w(f"EXCLUDE_OBJECT_DEFINE NAME=holes CENTER={fx + foot_w / 2:.2f},{fy + foot_h / 2:.2f} "
   f"POLYGON=[[{fx:.2f},{fy:.2f}],[{fx + foot_w:.2f},{fy:.2f}],[{fx + foot_w:.2f},{fy + foot_h:.2f}],"
   f"[{fx:.2f},{fy + foot_h:.2f}]]")
@@ -158,7 +162,7 @@ for L in range(LAYERS):
     f = SPEED1 if L == 0 else SPEED
     e = emm1 if L == 0 else emm
     seam = math.pi / 2              # seam at the rear of every ring: measure diameters along X
-    for d, cx, cy, _ in rings:
+    for d, cx, cy in rings:
         R = d / 2
         radii = [R + W / 2 + k * S for k in range(LOOPS)]
         # Orca order inner/outer: middle wall(s) first, then the outside, the hole edge last
@@ -170,5 +174,6 @@ w("EXCLUDE_OBJECT_END NAME=holes")
 w(cc.end_gcode(a.bed))
 open(a.out, "w").write("\n".join(out) + "\n")
 cc.record((fx, fy, fx + foot_w, fy + foot_h), os.path.basename(a.out), height)
-print(f"{a.out}: holes {' '.join(fmt(d) for d in small + big)} mm, {height:.1f} mm tall, L {L_nom:.1f} mm, "
-      f"footprint X {fx:.1f}-{fx + foot_w:.1f} Y {fy:.1f}-{fy + foot_h:.1f}")
+print(f"{a.out}: holes {' '.join(fmt(d) for d in holes)} mm, {height:.1f} mm tall, "
+      f"footprint X {fx:.1f}-{fx + foot_w:.1f} Y {fy:.1f}-{fy + foot_h:.1f}; nominal OD "
+      + ", ".join(f"{fmt(d)}: {d + 2 * WALL:.2f}" for d in holes if d >= 8))
