@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """One calibration plate for a filament: flow tiles, pressure advance lines, retraction towers,
-bridges (10-50 mm at the Orca bridge flow 0.95), max volumetric flow (one cylinder) and - last, because it is tall - a temperature tower.
+bridges (10-50 mm at the Orca bridge flow 0.95), hole/tolerance rings (1-20 mm, for Orca's XY hole and
+contour compensation and shrink), max volumetric flow (one cylinder) and - last, because it is tall - a temperature tower.
 
 Every test is one connected piece standing on a one-layer web with raised labels (values and a
 title with the material), placed on a free spot by calib_common.find_spot. The sections are
 joined into one gcode file in the gcodes folder; each section homes, levels, meshes its own area
 and purges in front of itself (see calib_common.start_gcode). Start the file like any other print.
 
-Usage:  calib_plate.py MATERIAL [--name LABEL] [--reset] [--no-temp] [--only flow,pa,...]
+Usage:  calib_plate.py MATERIAL [--name LABEL] [--reset] [--no-temp] [--no-bridge] [--no-holes] [--only flow,pa,...]
         calib_plate.py --list
   MATERIAL  one of MATERIALS below (ABS, PLA, PETG, TPU, NYLON, POM)
   --reset   the plate has been cleared: forget the old layout first
   --name    text on the labels instead of the material key (max ~6 characters)
-Klipper: CALIB_PLATE MATERIAL=PETG [RESET=1] [TEMP=0] (tools/calib_plate.cfg).
+Klipper: CALIB_PLATE MATERIAL=PETG [RESET=1] [TEMP=0] [BRIDGE=0] [HOLES=0] (tools/calib_plate.cfg).
 
 The values are generic start points for the material class. Check them against the spool
 (printed temperature range) and adjust with --temp / --bed before printing an unknown brand.
@@ -60,7 +61,8 @@ p.add_argument("--name", default=None)
 p.add_argument("--reset", action="store_true", help="plate cleared: forget the old bed layout")
 p.add_argument("--no-temp", action="store_true", help="leave out the temperature tower")
 p.add_argument("--no-bridge", action="store_true", help="leave out the bridge test")
-p.add_argument("--only", default="", help="comma list of flow,pa,ret,bridge,maxflow,temp")
+p.add_argument("--no-holes", action="store_true", help="leave out the hole/tolerance test")
+p.add_argument("--only", default="", help="comma list of flow,pa,ret,bridge,holes,maxflow,temp")
 p.add_argument("--temp", type=int, help="override the print temperature")
 p.add_argument("--bed", type=int, help="override the bed temperature")
 p.add_argument("--outdir", default=GCODES)
@@ -81,11 +83,13 @@ if a.temp:
 if a.bed:
     m["first_bed"] += a.bed - m["bed"]; m["bed"] = a.bed
 name = (a.name or key)[:7]
-only = set(x.strip() for x in a.only.split(",") if x.strip()) or {"flow", "pa", "ret", "bridge", "maxflow", "temp"}
+only = set(x.strip() for x in a.only.split(",") if x.strip()) or {"flow", "pa", "ret", "bridge", "holes", "maxflow", "temp"}
 if a.no_temp:
     only.discard("temp")
 if a.no_bridge:
     only.discard("bridge")
+if a.no_holes:
+    only.discard("holes")
 
 if a.reset:
     cc.reset_layout()
@@ -105,6 +109,8 @@ jobs = [   # (key, script, args, speed %)
                                  "--fan", str(m["fan"]), "--bridge-fan", str(m["bridge_fan"]), "--flows", "0.95"], m["speed"]),
     ("ret", "gen_retract.py", ["--start", str(m["ret"][0]), "--end", str(m["ret"][1]), "--step", str(m["ret"][2]),
                                "--temp", T, "--first-temp", str(m["first_temp"]), "--flow", str(m["flow"]),
+                               "--fan", str(m["fan"])], m["speed"]),
+    ("holes", "gen_holes.py", ["--temp", T, "--first-temp", str(m["first_temp"]), "--flow", str(m["flow"]),
                                "--fan", str(m["fan"])], m["speed"]),
     ("maxflow", "gen_max_flow.py", ["--start", str(m["maxflow"][0]), "--end", str(m["maxflow"][1]),
                                     "--step", str(m["maxflow"][2]), "--temp", T, "--first-temp", str(m["first_temp"]),
