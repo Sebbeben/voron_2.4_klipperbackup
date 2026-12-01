@@ -54,7 +54,7 @@ def loops_for(D, P):
 
 
 def outer_r(D, P, c):
-    return D / 2 + c / 2 + CHAMFER * 0 + W + (loops_for(D, P) - 1) * S
+    return D / 2 + c / 2 + W + (loops_for(D, P) - 1) * S
 
 
 def edge_r(D, P, c, theta, z, top):
@@ -130,13 +130,14 @@ def travel(x, y):
     w(f"G1 E{RET} F{RET_F}")
 
 
-def loop(pts, e, f, first):
+def loop(pts, es, f, first):
+    """pts: closed polyline, es: extrusion per mm at every point (averaged per segment)."""
     if first:
         travel(*pts[0])
     else:
         w(f"G1 X{pts[0][0]:.3f} Y{pts[0][1]:.3f} F3000")
-    for (xa, ya), (xb, yb) in zip(pts, pts[1:]):
-        w(f"G1 X{xb:.3f} Y{yb:.3f} E{math.hypot(xb - xa, yb - ya) * e:.5f} F{f * 60:.0f}")
+    for (xa, ya), (xb, yb), ea, eb in zip(pts, pts[1:], es, es[1:]):
+        w(f"G1 X{xb:.3f} Y{yb:.3f} E{math.hypot(xb - xa, yb - ya) * (ea + eb) / 2:.5f} F{f * 60:.0f}")
 
 
 for L in range(LAYERS):
@@ -159,21 +160,19 @@ for L in range(LAYERS):
             w(cc.label_gcode(labels, z))
     f = SPEED1 if L == 0 else SPEED
     e = emm1 if L == 0 else emm
+    th = [2 * math.pi * i / NPTS + math.pi / 2 for i in range(NPTS + 1)]   # seam at the rear
     for D, P, c, cx, cy in nuts:
         n = loops_for(D, P)
-        th = [2 * math.pi * i / NPTS + math.pi / 2 for i in range(NPTS + 1)]   # seam at the rear
+        rroot = D / 2 + c / 2
         re = [edge_r(D, P, c, t, zs, height) for t in th]
-        ro = D / 2 + c / 2 + W / 2 + (n - 1) * S     # outermost wall: plain circle (outside unaffected by the thread)
-        offs = [W / 2 + k * S for k in range(n)]
-        # inner walls first (from outside in), the thread edge last (Orca inner/outer order)
-        order = list(range(n - 1, -1, -1))
+        # wall k blends from the thread edge (k = 0) to a plain circle (k = n-1); the extra spacing
+        # in the crest areas is filled by extruding proportionally more
+        order = list(range(n - 1, -1, -1))       # inner walls first, the thread edge last
         for j, k in enumerate(order):
-            if k == n - 1:
-                pts = [(cx + ro * math.cos(t), cy + ro * math.sin(t)) for t in th]
-            else:
-                pts = [(cx + min(r + offs[k], ro - S) * math.cos(t), cy + min(r + offs[k], ro - S) * math.sin(t))
-                       for r, t in zip(re, th)]
-            loop(pts, e, f, first=(j == 0))
+            rk = [r + W / 2 + k * S + (rroot - r) * k / (n - 1) for r in re]
+            ek = [e * ((S + (rroot - r) / (n - 1)) / S if k else 1.0) for r in re]
+            pts = [(cx + r * math.cos(t), cy + r * math.sin(t)) for r, t in zip(rk, th)]
+            loop(pts, ek, f, first=(j == 0))
 
 w("EXCLUDE_OBJECT_END NAME=threads")
 w(cc.end_gcode(a.bed))
