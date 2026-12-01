@@ -39,7 +39,7 @@ CHAMFER = 0.8                        # 45 deg entry chamfer depth (top and botto
 GAP, TH = 3.0, 3.0                   # gap between nuts, label height
 SPEED, SPEED1 = 30.0, 20.0
 RET, RET_F, TRAVEL_F = 0.5, 40 * 60, 300 * 60
-NPTS = 360                           # points per loop (profile features are 1/16 turn)
+SEG = 0.3                            # target segment length (mm); min 160 points per loop (profile features are 1/16 turn)
 
 rows = []                            # [(D, P, [clearances])]
 for part in a.sizes.split("/"):
@@ -160,9 +160,10 @@ for L in range(LAYERS):
             w(cc.label_gcode(labels, z))
     f = SPEED1 if L == 0 else SPEED
     e = emm1 if L == 0 else emm
-    th = [2 * math.pi * i / NPTS + math.pi / 2 for i in range(NPTS + 1)]   # seam at the rear
     for D, P, c, cx, cy in nuts:
         n = loops_for(D, P)
+        npts = max(160, math.ceil(math.pi * D / SEG))
+        th = [2 * math.pi * i / npts + math.pi / 2 for i in range(npts + 1)]   # seam at the rear
         rroot = D / 2 + c / 2
         re = [edge_r(D, P, c, t, zs, height) for t in th]
         # wall k blends from the thread edge (k = 0) to a plain circle (k = n-1); the extra spacing
