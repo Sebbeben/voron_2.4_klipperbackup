@@ -59,7 +59,7 @@
         "90"
     ],
     "filament_flow_ratio": [
-        "0.92"
+        "0.98"
     ],
-    "filament_notes": "DRY IT FIRST (70-80 C for 8-12 h; nylon absorbs water in hours). Glue stick on PEI. Enclosure closed, heat soak. Plain PA only - PA-CF/GF needs a hardened nozzle. Max volumetric speed is a SAFE START value for the Rapido HF (temporary V6 nozzle is lower!) - raise it after the Orca max-flow test. Flow ratio 0.92 copies the old Cura value until extruder rotation_distance is calibrated."
+    "filament_notes": "DRY IT FIRST (70-80 C for 8-12 h; nylon absorbs water in hours). Glue stick on PEI. Enclosure closed, heat soak. Plain PA only - PA-CF/GF needs a hardened nozzle. Max volumetric speed is a SAFE START value for the Rapido HF - raise it after the Orca max-flow test. Flow ratio 0.98 = start value after rotation_distance was calibrated (4.703, 2026-11-27; calibrated ABS ended at 0.99-1.00) - run flow tiles (CALIB_PLATE) to confirm."
 }

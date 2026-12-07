@@ -70,5 +70,5 @@
     "eng_plate_temp_initial_layer": [
         "50"
     ],
-    "filament_notes": "Shore 95A or harder only. Slow and steady: short retraction, no z-hop. Door open. Max volumetric speed is a SAFE START value for the Rapido HF (temporary V6 nozzle is lower!) - raise it after the Orca max-flow test. Flow ratio 0.92 copies the old Cura value until extruder rotation_distance is calibrated."
+    "filament_notes": "Shore 95A or harder only. Slow and steady: short retraction, no z-hop. Door open. Max volumetric speed is a SAFE START value for the Rapido HF - raise it after the Orca max-flow test. Flow ratio 1.0 (TPU is not compressed like rigid filament) - confirm with flow tiles."
 }
