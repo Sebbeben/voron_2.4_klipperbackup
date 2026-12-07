@@ -40,7 +40,7 @@ that matter.
 | PA Nylon | 260 | 90 | 0-20 % | 8 | **dry first**, glue stick |
 | POM | 220 / 225 | 110 | 0-20 % | 8 | experimental, needs special build surface |
 
-Flow ratio is 0.92 (old Cura value) for the uncalibrated materials. ABS is calibrated (0.99). TPU uses 1.0.
+Flow ratio 0.98 (start value after the 2026-11-27 rotation_distance calibration) for the uncalibrated materials; run flow tiles to confirm. ABS is calibrated (0.99), ABS eco 1.00. TPU uses 1.0.
 
 ## ABS - calibrated 2026-11-27 (R3D ABS black, Rapido HF 0.4)
 Done with our own test generators (`tools/gen_*.py`, one plate) after the Orbiter tension was raised and
@@ -91,7 +91,7 @@ values instead of Orca's generic ones. Orca user presets cannot inherit other us
 
 | Preset | Based on | HPM changes |
 |---|---|---|
-| `HPM ABS @Voron 2.4 350 Rapido` | our ABS (250/255 C, bed 105/110, flow 0.92, 15 mm3/s) | XY shrink 99.5 %, fan 10-30 %, off 3 layers |
+| `HPM ABS @Voron 2.4 350 Rapido` | our ABS (250/255 C, bed 105/110, flow 0.99, 18 mm3/s) | XY shrink 100 % (2026-12-07: was 99.5 %, double-compensated with the process xy_contour_compensation), fan 10-30 %, off 3 layers |
 | `HPM enclosure base ABS ...` | our 0.20mm Strong (speeds, accels, seam, xy comp - eco ABS values) | first layer 0.2, Arachne 3 walls, 5/4 shells, 40 % gyroid, **no brim**, no supports |
 | `HPM enclosure cover ABS ...` | same | as base but 30 % gyroid, outer brim 5 mm, tree supports on plate only, 40 deg |
 
