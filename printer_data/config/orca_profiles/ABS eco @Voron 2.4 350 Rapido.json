@@ -1,0 +1,80 @@
+{
+    "type": "filament",
+    "name": "ABS eco @Voron 2.4 350 Rapido",
+    "inherits": "Generic ABS @System",
+    "from": "User",
+    "version": "2.1.0.0",
+    "filament_settings_id": [
+        "ABS eco @Voron 2.4 350 Rapido"
+    ],
+    "compatible_printers": [
+        "Voron 2.4 350 Rapido 0.4"
+    ],
+    "nozzle_temperature": [
+        "250"
+    ],
+    "nozzle_temperature_initial_layer": [
+        "255"
+    ],
+    "chamber_temperatures": [
+        "0"
+    ],
+    "fan_min_speed": [
+        "15"
+    ],
+    "fan_max_speed": [
+        "40"
+    ],
+    "overhang_fan_speed": [
+        "60"
+    ],
+    "fan_cooling_layer_time": [
+        "20"
+    ],
+    "slow_down_layer_time": [
+        "8"
+    ],
+    "filament_max_volumetric_speed": [
+        "21"
+    ],
+    "close_fan_the_first_x_layers": [
+        "3"
+    ],
+    "filament_density": [
+        "1.04"
+    ],
+    "hot_plate_temp": [
+        "105"
+    ],
+    "hot_plate_temp_initial_layer": [
+        "110"
+    ],
+    "textured_plate_temp": [
+        "105"
+    ],
+    "textured_plate_temp_initial_layer": [
+        "110"
+    ],
+    "eng_plate_temp": [
+        "105"
+    ],
+    "eng_plate_temp_initial_layer": [
+        "110"
+    ],
+    "filament_flow_ratio": [
+        "1.00"
+    ],
+    "filament_notes": "eco ABS (Creative Tools, spool #5 dark grey; also #6/#7 light grey - check flow/holes when switching colour). Calibrated 2026-12-01 with CALIB_PLATE on the Rapido HF 0.4: 250 C (temp tower 265-235: all blocks fine, hair-thin strings at 245-255, 250 kept for layer strength), flow ratio 1.00 (tiles 0.92-1.06: camera 1.02, fingernail 0.99-1.00), pressure advance 0.045 (line test: 0.05+ too high, lower lines not photographed; sent per filament via SET_PRESSURE_ADVANCE), retraction 0.5 mm (0.2 strings, 0.4+ clean), max volumetric 21 mm3/s (vase test at 250 C: 26 fine, layers split at 28; 80 % of 26), bridges 50 mm hold at bridge flow 0.95. Holes print 0.20 mm small and outer contours 0.14 mm small (diameter) without compensation -> process xy_hole_compensation +0.10, xy_contour_compensation +0.07 (process settings: change them when switching to another filament, see FILAMENT_INVENTORY.md).",
+    "filament_retraction_length": [
+        "0.5"
+    ],
+    "filament_vendor": [
+        "Creative Tools"
+    ],
+    "enable_pressure_advance": [
+        "1"
+    ],
+    "pressure_advance": [
+        "0.045"
+    ]
+}
